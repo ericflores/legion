@@ -2,10 +2,13 @@
 import '@fontsource-variable/manrope';
 import '@fontsource-variable/cormorant-garamond';
 import '@fontsource-variable/cormorant-garamond/wght-italic.css';
-import '@fontsource/libre-caslon-condensed/latin-700.css';
 import '../styles/global.css';
 // La fuente del rótulo: la del logo y la del título, lo primero que se ve.
-// Se pide por adelantado para no esperar a descubrirla dentro de los estilos.
+// Se pide por adelantado para no esperar a descubrirla dentro de los estilos,
+// y el texto espera a que llegue (font-display: block) en vez de mostrarse un
+// instante con otra fuente: el título está medido para esta, que es estrecha,
+// y con cualquier otra no cabe (se cortaba la N en el primer acceso desde el
+// teléfono).
 import fuenteRotulo from '@fontsource/libre-caslon-condensed/files/libre-caslon-condensed-latin-700-normal.woff2?url';
 
 import { getImage } from 'astro:assets';
@@ -63,6 +66,10 @@ const datosLibro = {
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{tituloPagina}</title>
     <link rel="preload" href={fuenteRotulo} as="font" type="font/woff2" crossorigin />
+    <style
+      is:inline
+      set:html={`@font-face{font-family:'Libre Caslon Condensed';font-style:normal;font-weight:700;font-display:block;src:url(${fuenteRotulo}) format('woff2')}`}
+    />
     <meta name="description" content={sitio.descripcion_buscadores} />
     <link rel="canonical" href={canonica} />
     {!indexar && <meta name="robots" content="noindex" />}
