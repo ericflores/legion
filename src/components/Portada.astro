@@ -1,5 +1,5 @@
 ---
-import { Image } from 'astro:assets';
+import { Picture } from 'astro:assets';
 import type { CollectionEntry } from 'astro:content';
 import { imagen } from '../lib/imagenes';
 import { seccion } from '../lib/sitio';
@@ -8,6 +8,7 @@ import Flecha from './Flecha.astro';
 // "npm run marmol" a partir de src/lib/humo.frag, el mismo dibujo que luego
 // se anima (ver el guion más abajo).
 import marmol from '../assets/marmol.webp';
+import marmolAvif from '../assets/marmol.avif';
 
 interface Props {
   sitio: CollectionEntry<'sitio'>['data'];
@@ -15,9 +16,18 @@ interface Props {
 const { sitio } = Astro.props;
 const portada = imagen(sitio.portada);
 // Tamaños a servir: nunca más anchos que la imagen original.
-const anchos = portada ? [...[360, 540, 720, 1080].filter((a) => a < portada.width), portada.width] : [];
+const anchos = portada ? [...[280, 400, 480, 560, 640, 800].filter((a) => a < portada.width), portada.width] : [];
 // La portada nunca se estira más allá de su tamaño real (se vería borrosa) y,
 // cuando va junto al texto, tampoco se sale por debajo de la pantalla.
+// El ancho al que se ve la portada, para que el navegador baje el archivo
+// justo (las medidas de "sizes" no siguen el crecimiento del texto en
+// pantallas grandes, por eso allí va en función del ancho).
+const TAMANO_PORTADA = [
+  '(min-width: 100rem) calc(12vw + 12rem)',
+  '(min-width: 60rem) min(24.25rem, 34vw)',
+  '(min-width: 44rem) 36vw',
+  'calc(70vw - 1.25rem)',
+].join(', ');
 const medidas = portada
   ? `--proporcion: ${(portada.width / portada.height).toFixed(4)}; --ancho-natural: ${portada.format === 'svg' ? '100vw' : `${portada.width}px`}`
   : undefined;
@@ -27,7 +37,7 @@ const medidas = portada
   <div class="contenedor portada__rejilla">
     <div class="portada__texto">
       <p class="etiqueta">{sitio.autor} · Novela</p>
-      <h1 id="titulo-sitio" style={`--marmol: url(${marmol.src})`} data-humo>
+      <h1 id="titulo-sitio" style={`--marmol: url(${marmol.src}); --marmol-avif: image-set(url(${marmolAvif.src}) type('image/avif'), url(${marmol.src}) type('image/webp'))`} data-humo>
         <canvas class="titulo__humo" aria-hidden="true"></canvas>
         <span class="titulo__texto">{sitio.titulo}</span>
       </h1>
@@ -71,11 +81,13 @@ const medidas = portada
       portada && (
         <figure class="portada__arte" style={medidas}>
           <div class="portada__libro">
-            <Image
+            <Picture
               src={portada}
+              formats={['avif']}
+              fallbackFormat="webp"
               alt={sitio.portada_descripcion}
               widths={anchos}
-              sizes="(min-width: 44rem) 25rem, 75vw"
+              sizes={TAMANO_PORTADA}
               loading="eager"
               fetchpriority="high"
             />
@@ -208,14 +220,17 @@ const medidas = portada
 
     // Ajusta el lienzo a la caja del título y vuelve a dibujar. El dibujo se
     // mide contra el alto de la caja, como la imagen fija, y así coinciden.
+    //
+    // La caja la da el ResizeObserver, que la entrega cuando la página ya está
+    // maquetada: así no se obliga al navegador a recalcularla a destiempo.
+    let caja: { ancho: number; alto: number; estrecho: number } | undefined;
     const medir = () => {
-      if (!gl || !programa || !variables) return;
-      const estilo = getComputedStyle(titulo);
-      const ancho = parseFloat(estilo.width) - 2;
-      const alto = parseFloat(estilo.height) - 2;
+      if (!gl || !programa || !variables || !caja) return;
+      const ancho = caja.ancho - 2;
+      const alto = caja.alto - 2;
       if (!(ancho > 1 && alto > 1)) return;
       // el título se dibuja estrechado: el lienzo tiene los píxeles que de verdad se ven
-      const estrecho = new DOMMatrixReadOnly(estilo.transform).a || 1;
+      const estrecho = caja.estrecho;
       // el humo es suave: no gana nada con más de píxel y medio por píxel de página
       const densidad = Math.min(window.devicePixelRatio || 1, 1.5, Math.sqrt(tope / (ancho * estrecho * alto)));
       if (densidad < DENSIDAD_MINIMA) {
@@ -228,11 +243,11 @@ const medidas = portada
         lienzo.width = w;
         lienzo.height = h;
       }
-      const caja = alto + 2;
+      const total = alto + 2;
       gl.viewport(0, 0, w, h);
       gl.uniform2f(variables.origen, w / ancho, h / alto);
       gl.uniform2f(variables.semilla, semilla[0], semilla[1]);
-      gl.uniform2f(variables.escala, (estrecho * ancho) / (w * caja), alto / (h * caja));
+      gl.uniform2f(variables.escala, (estrecho * ancho) / (w * total), alto / (h * total));
       dibujar();
     };
 
@@ -278,7 +293,7 @@ const medidas = portada
       }
       if (!titulo.classList.contains('con-humo')) {
         // con movimiento reducido ni se enciende; si ya lo estaba, se congela
-        if (!aLaVista || quieto.matches || !preparar()) return;
+        if (!aLaVista || quieto.matches || !caja || !preparar()) return;
         medir();
         if (imposible) return;
         titulo.classList.add('con-humo');
@@ -295,7 +310,19 @@ const medidas = portada
       ajustar();
     });
 
-    new ResizeObserver(medir).observe(titulo);
+    new ResizeObserver((entradas) => {
+      const e = entradas[entradas.length - 1];
+      const borde = e.borderBoxSize?.[0];
+      caja = {
+        ancho: borde ? borde.inlineSize : e.contentRect.width,
+        alto: borde ? borde.blockSize : e.contentRect.height,
+        // el estrechamiento es fijo en la hoja de estilos; leerlo aquí no cuesta,
+        // la página ya está calculada
+        estrecho: new DOMMatrixReadOnly(getComputedStyle(titulo).transform).a || 1,
+      };
+      if (titulo.classList.contains('con-humo')) medir();
+      else ajustar();
+    }).observe(titulo);
     window.addEventListener('resize', medir);
     quieto.addEventListener?.('change', ajustar);
     forzado.addEventListener?.('change', ajustar);
@@ -376,6 +403,13 @@ const medidas = portada
       -webkit-background-clip: text;
       background-clip: text;
       -webkit-text-fill-color: transparent;
+    }
+
+    /* la misma imagen en AVIF, que pesa la mitad, para quien la entiende */
+    @supports (background-image: image-set(url('x.avif') type('image/avif'))) {
+      h1 {
+        background-image: var(--marmol-avif);
+      }
     }
   }
 
@@ -528,6 +562,7 @@ const medidas = portada
     box-shadow: 15px 24px 60px rgb(0 0 0 / 0.6);
   }
 
+  .portada__libro picture,
   .portada__libro img {
     display: block;
     width: 100%;

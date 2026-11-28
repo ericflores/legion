@@ -4,6 +4,9 @@ import '@fontsource-variable/cormorant-garamond';
 import '@fontsource-variable/cormorant-garamond/wght-italic.css';
 import '@fontsource/libre-caslon-condensed/latin-700.css';
 import '../styles/global.css';
+// La fuente del rótulo: la del logo y la del título, lo primero que se ve.
+// Se pide por adelantado para no esperar a descubrirla dentro de los estilos.
+import fuenteRotulo from '@fontsource/libre-caslon-condensed/files/libre-caslon-condensed-latin-700-normal.woff2?url';
 
 import { getImage } from 'astro:assets';
 import Cabecera from '../components/Cabecera.astro';
@@ -59,6 +62,7 @@ const datosLibro = {
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{tituloPagina}</title>
+    <link rel="preload" href={fuenteRotulo} as="font" type="font/woff2" crossorigin />
     <meta name="description" content={sitio.descripcion_buscadores} />
     <link rel="canonical" href={canonica} />
     {!indexar && <meta name="robots" content="noindex" />}

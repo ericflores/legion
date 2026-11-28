@@ -140,6 +140,9 @@ try {
   const png = Buffer.from(respuesta.result.result.value.split(',')[1], 'base64');
   const info = await sharp(png).webp({ quality: 88 }).toFile(destino);
   console.log(`marmol.webp: ${info.width}×${info.height}, ${Math.round(info.size / 1024)} kB`);
+  // la misma imagen en AVIF, para los navegadores que la entienden (pesa la mitad)
+  const avif = await sharp(png).avif({ quality: 62, effort: 9 }).toFile(destino.replace(/\.webp$/, '.avif'));
+  console.log(`marmol.avif: ${avif.width}×${avif.height}, ${Math.round(avif.size / 1024)} kB`);
 } finally {
   navegador.chrome.removeAllListeners('exit');
   navegador.chrome.kill();

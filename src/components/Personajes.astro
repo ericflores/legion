@@ -1,5 +1,5 @@
 ---
-import { Image, getImage } from 'astro:assets';
+import { Picture, getImage } from 'astro:assets';
 import { getCollection, render } from 'astro:content';
 import { imagen } from '../lib/imagenes';
 import Seccion from './Seccion.astro';
@@ -40,7 +40,7 @@ const fichas = await Promise.all(
                   data-ancho={p.grande.attributes.width}
                   data-alto={p.grande.attributes.height}
                 >
-                  <Image src={p.foto} alt="" width={160} height={160} fit="cover" />
+                  <Picture src={p.foto} formats={['avif']} fallbackFormat="webp" alt="" width={160} height={160} fit="cover" />
                   <span class="solo-lectores">Ver más grande el retrato de {p.nombre}</span>
                 </a>
               )}
@@ -145,6 +145,7 @@ const fichas = await Promise.all(
     box-shadow: 0 0 0 2px var(--acento);
   }
 
+  .personaje__cara picture,
   .personaje__cara img {
     display: block;
     width: 100%;

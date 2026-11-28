@@ -11,6 +11,10 @@ export default defineConfig({
   site,
   base,
   trailingSlash: 'always',
+  // Los estilos van dentro de la página en vez de en archivos aparte: así no
+  // frenan el primer dibujo. GitHub Pages solo guarda los archivos en caché
+  // diez minutos, de modo que tenerlos aparte no ahorraba nada.
+  build: { inlineStylesheets: 'always' },
   // /home es una dirección de quien tenía este dominio antes y que Google aún
   // recuerda: en vez de un 404, lleva a la portada
   redirects: { '/home': base.endsWith('/') ? base : `${base}/` },
